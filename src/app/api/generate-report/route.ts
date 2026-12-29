@@ -21,9 +21,12 @@ export async function POST(req: NextRequest) {
     }
 
     const expectedPasskey = process.env.ADMIN_PASSKEY ?? "vedic2027";
-    if (parsed.data.adminPasskey !== expectedPasskey) {
+    const hasValidPasskey = parsed.data.adminPasskey === expectedPasskey;
+    const hasValidUtr = Boolean(parsed.data.utr && /^\d{12}$/.test(parsed.data.utr));
+
+    if (!hasValidPasskey && !hasValidUtr) {
       return NextResponse.json(
-        { error: "Invalid admin passkey." },
+        { error: "Please enter a valid 12-digit UPI UTR number or admin passkey." },
         { status: 401 }
       );
     }

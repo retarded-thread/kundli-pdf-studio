@@ -1,19 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { QRCodeSVG } from "qrcode.react";
 import {
   BadgeCheck,
   BookOpen,
   CalendarRange,
+  Check,
   Compass,
+  Copy,
   Download,
-  ExternalLink,
   FileText,
   HeartHandshake,
   KeyRound,
   Loader2,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   TrendingUp,
 } from "lucide-react";
@@ -91,12 +94,41 @@ export default function CustomerOrderPage() {
   const [email, setEmail] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [adminPasskey, setAdminPasskey] = useState("");
-  const [showDemoBox, setShowDemoBox] = useState(false);
+  const [utr, setUtr] = useState("");
+  const [upiId, setUpiId] = useState(CREATOR_CONFIG.upiId);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [showPayBox, setShowPayBox] = useState(false);
 
   const [teaser, setTeaser] = useState<TeaserResult | null>(null);
   const [loadingTeaser, setLoadingTeaser] = useState(false);
   const [loadingPdf, setLoadingPdf] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paramUpi = params.get("upi")?.trim();
+    if (paramUpi) {
+      setUpiId(paramUpi);
+    }
+  }, []);
+
+  const upiUri = useMemo(() => {
+    const pa = encodeURIComponent(upiId);
+    const pn = encodeURIComponent(CREATOR_CONFIG.creatorName);
+    const am = encodeURIComponent(String(CREATOR_CONFIG.reportPriceInr));
+    const tn = encodeURIComponent(
+      `2027 Kundli Report - ${fullName.trim() || "Client"}`
+    );
+    return `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
+  }, [upiId, fullName]);
+
+  const handleCopyUpi = async () => {
+    try {
+      await navigator.clipboard.writeText(upiId);
+      setCopiedUpi(true);
+      setTimeout(() => setCopiedUpi(false), 2000);
+    } catch {}
+  };
 
   const buildPayload = () => {
     if (!fullName.trim() || fullName.trim().length < 2) {
@@ -121,7 +153,8 @@ export default function CustomerOrderPage() {
       focusArea,
       email: email.trim(),
       whatsapp: whatsapp.replace(/\D/g, ""),
-      adminPasskey: adminPasskey.trim(),
+      adminPasskey: adminPasskey.trim() || undefined,
+      utr: utr.replace(/\D/g, "") || undefined,
     };
   };
 
@@ -151,8 +184,8 @@ export default function CustomerOrderPage() {
   const handleGeneratePdf = async () => {
     const payload = buildPayload();
     if (!payload) return;
-    if (!payload.adminPasskey) {
-      setErrorMsg("Enter the demo admin passkey to download the PDF.");
+    if (!payload.adminPasskey && (!payload.utr || payload.utr.length !== 12)) {
+      setErrorMsg("Enter your 12-digit UPI UTR number after paying to download the PDF.");
       return;
     }
     setLoadingPdf(true);
@@ -527,63 +560,126 @@ export default function CustomerOrderPage() {
               <span>Preview Free 3-Line Teaser</span>
             </button>
 
-            {isDemoMode ? (
-              <button
-                type="button"
-                onClick={() => setShowDemoBox((v) => !v)}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C1A1B] px-5 py-3.5 text-sm font-semibold text-[#FFFBF5] transition hover:bg-[#471314]"
-              >
-                <Download className="h-4 w-4 text-[#C68B2C]" />
-                <span>Generate Full Report (₹{CREATOR_CONFIG.reportPriceInr})</span>
-              </button>
-            ) : (
-              <a
-                href={CREATOR_CONFIG.checkoutUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C1A1B] px-5 py-3.5 text-sm font-semibold text-[#FFFBF5] transition hover:bg-[#471314]"
-              >
-                <span>Pay ₹{CREATOR_CONFIG.reportPriceInr} &amp; Get PDF</span>
-                <ExternalLink className="h-4 w-4 text-[#C68B2C]" />
-              </a>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (!fullName.trim() || fullName.trim().length < 2) {
+                  setErrorMsg("Please enter your full name first.");
+                  return;
+                }
+                setErrorMsg("");
+                setShowPayBox((v) => !v);
+              }}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C1A1B] px-5 py-3.5 text-sm font-semibold text-[#FFFBF5] transition hover:bg-[#471314]"
+            >
+              <Download className="h-4 w-4 text-[#C68B2C]" />
+              <span>Pay ₹{CREATOR_CONFIG.reportPriceInr} via UPI &amp; Get PDF</span>
+            </button>
           </div>
 
-          {isDemoMode && showDemoBox && (
-            <div className="mt-4 rounded-2xl border border-[#E7D8BE] bg-[#FFFBF5] p-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#5C1A1B]">
-                <KeyRound className="h-4 w-4 text-[#C68B2C]" />
-                <span>Creator Pitch / Demo Instant PDF Download</span>
+          {showPayBox && (
+            <div className="mt-5 space-y-4 rounded-2xl border border-[#E7D8BE] bg-[#FFFBF5] p-5">
+              <div className="flex flex-col items-center text-center">
+                <div className="rounded-2xl border-2 border-[#C68B2C]/40 bg-white p-3 shadow-sm">
+                  <QRCodeSVG
+                    value={upiUri}
+                    size={176}
+                    level="M"
+                    fgColor="#1F1A17"
+                    bgColor="#FFFFFF"
+                  />
+                </div>
+                <p className="mt-3 text-xs font-medium text-[#1F1A17]/75">
+                  Scan ₹{CREATOR_CONFIG.reportPriceInr} with GPay, PhonePe,
+                  Paytm, or BHIM
+                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  <a
+                    href={upiUri}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#C68B2C] px-4 py-2.5 text-xs font-bold text-[#FFFBF5] transition hover:bg-[#b07a22]"
+                  >
+                    <Smartphone className="h-3.5 w-3.5" />
+                    <span>Pay ₹{CREATOR_CONFIG.reportPriceInr} via UPI App</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCopyUpi}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#DECDB6] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#1F1A17] hover:bg-[#F7EEDB]"
+                  >
+                    {copiedUpi ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-700" />
+                        <span>Copied UPI ID</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-[#C68B2C]" />
+                        <span>{upiId}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
-              <p className="mt-1 text-xs text-[#1F1A17]/70">
-                Enter your <code className="font-mono">ADMIN_PASSKEY</code>{" "}
-                (default: <code className="font-mono font-bold">vedic2027</code>
-                ) to bypass checkout and download the 5-page A4 PDF immediately.
-              </p>
-              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                <input
-                  type="password"
-                  value={adminPasskey}
-                  onChange={(e) => setAdminPasskey(e.target.value)}
-                  placeholder="Enter admin passkey"
-                  className="flex-1 rounded-xl border border-[#DECDB6] bg-white px-3.5 py-2.5 text-sm focus:border-[#5C1A1B] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleGeneratePdf}
-                  disabled={loadingPdf}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C68B2C] px-5 py-2.5 text-sm font-bold text-[#1F1A17] transition hover:bg-[#b57d24] disabled:opacity-50"
-                >
-                  {loadingPdf ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Download className="h-4 w-4" />
-                  )}
-                  <span>
-                    {loadingPdf ? "Building PDF..." : "Download A4 PDF Now"}
-                  </span>
-                </button>
+
+              <div className="border-t border-[#E9DEC9] pt-4">
+                <label className="mb-1.5 block text-xs font-bold text-[#5C1A1B]">
+                  Enter 12-Digit UPI UTR / Reference Number *
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={12}
+                    value={utr}
+                    onChange={(e) =>
+                      setUtr(e.target.value.replace(/\D/g, "").slice(0, 12))
+                    }
+                    placeholder="e.g., 436289104512"
+                    className="flex-1 rounded-xl border border-[#DECDB6] bg-white px-3.5 py-2.5 font-mono text-sm tracking-widest focus:border-[#5C1A1B] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleGeneratePdf}
+                    disabled={loadingPdf}
+                    className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#5C1A1B] px-5 py-2.5 text-sm font-bold text-[#FFFBF5] transition hover:bg-[#471314] disabled:opacity-50"
+                  >
+                    {loadingPdf ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#C68B2C]" />
+                    ) : (
+                      <Download className="h-4 w-4 text-[#C68B2C]" />
+                    )}
+                    <span>
+                      {loadingPdf ? "Generating PDF..." : "Verify & Download PDF"}
+                    </span>
+                  </button>
+                </div>
               </div>
+
+              {isDemoMode && (
+                <div className="border-t border-[#E9DEC9] pt-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#5C1A1B]">
+                    <KeyRound className="h-3.5 w-3.5 text-[#C68B2C]" />
+                    <span>Or use Demo Admin Passkey (vedic2027)</span>
+                  </div>
+                  <div className="mt-2 flex gap-2">
+                    <input
+                      type="password"
+                      value={adminPasskey}
+                      onChange={(e) => setAdminPasskey(e.target.value)}
+                      placeholder="Admin passkey"
+                      className="flex-1 rounded-xl border border-[#DECDB6] bg-white px-3 py-2 text-xs focus:border-[#5C1A1B] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleGeneratePdf}
+                      disabled={loadingPdf}
+                      className="rounded-xl bg-[#C68B2C] px-4 py-2 text-xs font-bold text-[#1F1A17]"
+                    >
+                      Download
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

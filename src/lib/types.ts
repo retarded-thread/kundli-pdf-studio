@@ -31,6 +31,7 @@ export const ReportRequestSchema = z.object({
   email: z.string().email().optional().or(z.literal("")),
   whatsapp: z.string().trim().max(20).optional().or(z.literal("")),
   adminPasskey: z.string().optional(),
+  utr: z.string().regex(/^\d{12}$/).optional(),
   creatorOverride: CreatorOverrideSchema.optional(),
 });
 

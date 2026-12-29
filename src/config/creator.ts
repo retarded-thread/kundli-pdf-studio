@@ -10,6 +10,7 @@ export interface CreatorConfig {
   checkoutUrl: string;
   consultationUpsellUrl: string;
   whatsappNumber: string;
+  upiId: string;
   footerDisclaimer: string;
 }
 
@@ -28,6 +29,7 @@ export const CREATOR_CONFIG: CreatorConfig = {
     "https://superprofile.bio/vp/2027-kundli-report",
   consultationUpsellUrl: "https://topmate.io/acharyadevansh",
   whatsappNumber: "919876543210",
+  upiId: process.env.NEXT_PUBLIC_UPI_ID ?? "acharya.devansh@upi",
   footerDisclaimer:
     "This report is prepared strictly as a traditional Vedic Jyotish interpretation for personal reflection and cultural guidance. It does not constitute medical, legal, or financial advice and does not guarantee specific examination, career, or life outcomes.",
 };
